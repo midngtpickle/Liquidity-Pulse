@@ -67,7 +67,9 @@ Liquidity-Pulse/
 │   ├── install_recorders.ps1          # Register the depth & positioning recorders as tasks
 │   └── uninstall_recorders.ps1        # Remove them (never deletes recorded data)
 ├── tools/
-│   └── liquidation_probe.py           # Measures whether a liquidation stream actually delivers
+│   ├── liquidation_probe.py           # Measures whether a liquidation stream actually delivers
+│   └── repair_history.py              # Repairs history files damaged by the old depth writer
+├── tests/                             # python -m unittest discover -s tests
 ├── src/
 │   ├── quant_engine.py                # Klines, pivots, S/R clusters, conviction, volume profile
 │   ├── tape_profile.py                # Volume-at-price across candle ranges; taker delta & CVD
@@ -77,6 +79,8 @@ Liquidity-Pulse/
 │   ├── ws_feed.py                     # Local order book (Binance) + liquidation cascades
 │   ├── liquidation_feed.py            # Bybit & OKX liquidations, normalised to LONG/SHORT
 │   ├── depth_recorder.py              # Gzipped JSONL order-book history, one file per UTC day
+│   ├── gzip_history.py                # Append-safe writer, salvage and repair for history files
+│   ├── recorder_health.py             # Watchdog: Telegram alerts and daily recorder coverage
 │   ├── runlock.py                     # Single-writer lock for the recorders
 │   ├── server.py                      # Dashboard, REST API & TradingView webhook
 │   ├── telegram_bot.py                # Telegram alert dispatcher

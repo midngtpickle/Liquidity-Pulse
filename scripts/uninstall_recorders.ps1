@@ -3,7 +3,7 @@
     Removes the Liquidity-Pulse recorder scheduled tasks.
 
 .DESCRIPTION
-    Stops and unregisters both recorders and removes the \Liquidity-Pulse\ task folder.
+    Stops and unregisters every task (both recorders and the health watchdog) and removes the \Liquidity-Pulse\ task folder.
 
     Recorded data is left alone. workspace/depth_history/ and
     workspace/positioning_history/ hold the only copy of history the exchange will

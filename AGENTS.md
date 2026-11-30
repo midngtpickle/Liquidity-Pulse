@@ -109,6 +109,20 @@ python src/positioning.py --record   # append one snapshot; run every 5 minutes
 powershell -ExecutionPolicy Bypass -File scripts\install_recorders.ps1
 powershell -ExecutionPolicy Bypass -File scripts\uninstall_recorders.ps1
 
+# 5g. Recorder health: coverage per UTC day, and a one-off check.
+#      The installer also registers this as a watchdog task that alerts on Telegram
+#      when a recorder goes quiet and posts daily coverage.
+python src/recorder_health.py --report --days 14
+python src/recorder_health.py --once --no-telegram
+
+# 5h. Repair history files damaged by the old depth writer (dry run by default;
+#      --apply moves each original to _damaged/ and never deletes it).
+python tools/repair_history.py
+python tools/repair_history.py --apply
+
+# 5i. Tests for the history writer, repair and recorder
+python -m unittest discover -s tests
+
 # 6. Test Discord Webhook embed dispatcher (dry-run mode)
 python src/discord_webhook.py --dry-run
 
@@ -130,7 +144,10 @@ python src/telegram_bot.py --dry-run
 | `src/server.py` | Concurrent HTTP server & TradingView webhook relay | Serves `web/`, handles `/api/telemetry`, `/api/depth`, `/api/webhook/tradingview` |
 | `src/discord_webhook.py` | Visual rich embed cards for Discord | Dispatches formatted embeds using `DISCORD_WEBHOOK_URL` |
 | `src/telegram_bot.py` | HTML alert dispatcher for Telegram | Dispatches messages using `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` |
-| `src/depth_recorder.py` | Gzipped JSONL order book history, one file per UTC day | Invoked by `ws_feed.py --record` $\rightarrow$ Writes `workspace/depth_history/` |
+| `src/depth_recorder.py` | Gzipped JSONL order book history, one file per UTC day | Invoked by `ws_feed.py --record` $\rightarrow$ Writes `workspace/depth_history/`, buffering ~10s and appending each batch as a complete gzip member |
+| `src/gzip_history.py` | Append-safe writer, salvage and repair for the history files | Every batch is one complete gzip member in one write, so an unclean stop cannot make a day unreadable; `repair_file` rewrites damaged days, moving originals to `_damaged/` |
+| `src/recorder_health.py` | Watchdog: silence alerts, resume notices, daily coverage | Reads both history dirs $\rightarrow$ Telegram (if configured), `workspace/recorder_health.json` |
+| `tools/repair_history.py` | Repairs history files written by the old depth writer | Dry run by default; `--apply` moves originals to `<dir>/_damaged/` |
 | `src/tape_profile.py` | Volume-at-price across each candle range; taker delta and CVD | Reads klines (needs Binance `taker_buy_base`) $\rightarrow$ Surfaces in telemetry as `tape_profile` / `order_flow` |
 | `src/positioning.py` | Open interest, funding, long/short ratios; 30-day history wall | Reads Binance `fapi`/`futures/data` $\rightarrow$ Surfaces in telemetry as `positioning`; `--record` writes `workspace/positioning_history/` |
 | `src/liquidity_pools.py` | Untested swings, equal highs/lows, session extremes | Reads klines $\rightarrow$ Surfaces in telemetry as `liquidity_pools` |
@@ -138,7 +155,7 @@ python src/telegram_bot.py --dry-run
 | `src/conditional_study.py` | Tests whether levels hold better under market context | Reads Binance history $\rightarrow$ Writes `workspace/conditional_study.json` |
 | `src/derivation_study.py` | Compares level derivations against a random control | Reads Binance history $\rightarrow$ Writes `workspace/derivation_study.json` |
 | `src/backtester.py` | Walk-forward S/R hold-rate benchmark with a random-level control | Re-derives levels per fold from the trailing 500 candles, resolves HOLD/BREAK/UNRESOLVED by first touch $\rightarrow$ Writes `workspace/backtest_results.json`. Entry-anchored by default (~40%); `--anchor level` reports ~85% and is inflated by the zone geometry |
-| `scripts/install_recorders.ps1` | Registers both recorders as scheduled tasks under \Liquidity-Pulse\ | Runs pythonw.exe daemons $\rightarrow$ Writes `workspace/depth_history/`, `workspace/positioning_history/`, `workspace/logs/` |
+| `scripts/install_recorders.ps1` | Registers both recorders and the health watchdog as scheduled tasks under \Liquidity-Pulse\ | Runs pythonw.exe daemons $\rightarrow$ Writes `workspace/depth_history/`, `workspace/positioning_history/`, `workspace/logs/` |
 | `scripts/uninstall_recorders.ps1` | Removes those tasks; never deletes recorded data | Unregisters \Liquidity-Pulse\* |
 | `liquidity_pulse_sr.pine` | Official TradingView Pine Script v6 indicator | Rebuilds S/R levels over a 500-bar window, overlays S/R lines and VPOC, and sends alert webhooks to `src/server.py` |
 | `tools/liquidation_probe.py` | Checks whether a liquidation stream actually delivers events | Records its own uptime and event counts to `workspace/liquidation_probe.jsonl` |

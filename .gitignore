@@ -47,3 +47,9 @@ workspace/liquidations_latest.json
 # Accumulating output of tools/liquidation_probe.py. Runtime observation log,
 # appended across runs and days; regenerate by running the probe.
 workspace/liquidation_probe.jsonl
+
+# Recorder health watchdog output (src/recorder_health.py): rewritten every check,
+# and the state file holds which alerts are outstanding. Runtime state, not source.
+workspace/recorder_health.json
+workspace/recorder_health_state.json
+workspace/.recorder_health.lock
