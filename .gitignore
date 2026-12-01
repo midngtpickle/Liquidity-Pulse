@@ -53,3 +53,6 @@ workspace/liquidation_probe.jsonl
 workspace/recorder_health.json
 workspace/recorder_health_state.json
 workspace/.recorder_health.lock
+
+# Browser profile used by the desktop app window (src/desktop_app.py).
+workspace/.app_profile/
