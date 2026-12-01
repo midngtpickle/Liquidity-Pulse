@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-    Registers the two Liquidity-Pulse data recorders as Windows scheduled tasks.
+    Registers the two Liquidity-Pulse data recorders, and a health watchdog for them,
+    as Windows scheduled tasks.
 
 .DESCRIPTION
     Two signals in this project cannot be backtested from data the exchange will sell
@@ -19,6 +20,15 @@
     a timer. That is deliberate: a per-snapshot task would open and close a console
     window every five minutes on a machine you are trying to work on. pythonw has no
     console at all, so each recorder logs to a file under workspace/logs/ instead.
+
+    A third task, Recorder Health, watches the other two and reports on Telegram when
+    either goes quiet, when recording resumes after the PC was off, and once a day with
+    the previous day's coverage. Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID as user
+    environment variables for it to send anything; without them it only logs.
+
+    Re-running this script replaces existing tasks, so it is also how to pick up a
+    code change: running daemons are not restarted by registering, so stop them first
+    (or sign out and back in).
 
     Each task also carries a five-minute repeat trigger with MultipleInstances set to
     IgnoreNew. While the daemon is alive the repeat is ignored; if it ever dies, the
@@ -43,6 +53,7 @@
 [CmdletBinding()]
 param(
     [int]$PositioningIntervalSeconds = 300,
+    [int]$HealthIntervalSeconds = 300,
     [string]$TaskPath = '\Liquidity-Pulse\'
 )
 
@@ -138,10 +149,21 @@ Install-Recorder -Name 'Record Positioning' `
     -Arguments ('"{0}" --record --loop {1} --log "{2}"' -f `
                 (Join-Path $Root 'src\positioning.py'), $PositioningIntervalSeconds, $posLog)
 
+$healthLog = Join-Path $LogDir 'recorder_health.log'
+
+Install-Recorder -Name 'Recorder Health' `
+    -Description ('Watches the two recorders above. Sends a Telegram alert when either stops ' +
+                  'writing for 15 minutes, a notice when recording resumes after the PC was off, ' +
+                  'and a daily coverage report. Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID ' +
+                  'as user environment variables; without them it only logs.') `
+    -Arguments ('"{0}" --loop {1} --log "{2}"' -f `
+                (Join-Path $Root 'src\recorder_health.py'), $HealthIntervalSeconds, $healthLog)
+
 Write-Host ''
-Write-Host 'Starting both now so recording begins without waiting for the next logon.' -ForegroundColor Cyan
+Write-Host 'Starting all three now so recording begins without waiting for the next logon.' -ForegroundColor Cyan
 Start-ScheduledTask -TaskPath $TaskPath -TaskName 'Record Depth'
 Start-ScheduledTask -TaskPath $TaskPath -TaskName 'Record Positioning'
+Start-ScheduledTask -TaskPath $TaskPath -TaskName 'Recorder Health'
 
 Start-Sleep -Seconds 6
 Get-ScheduledTask -TaskPath $TaskPath | ForEach-Object {

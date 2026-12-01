@@ -592,6 +592,27 @@ defaults stop a running task the moment a laptop unplugs, which would punch sile
 in the recording — exactly what the gap markers exist to make visible, except these holes
 would be self-inflicted.
 
+A third task, **Recorder Health** (`src/recorder_health.py`), watches the other two. It
+sends a Telegram alert when either has written nothing for 15 minutes, a notice when
+recording resumes after the machine was off or signed out, and once per UTC day the
+previous day's coverage with a 7-day average. It runs on the same machine, so it reports
+those gaps after the fact rather than while they happen. `python src/recorder_health.py
+--report` prints the same coverage as a table. Without `TELEGRAM_BOT_TOKEN` and
+`TELEGRAM_CHAT_ID` set as user environment variables it only logs.
+
+#### Why the history files are written in batches
+
+Until November 2026 the depth recorder held one gzip stream open all day and sync-flushed
+it. Every unclean stop (shutdown, sign-out, the task being killed) left that member
+unterminated, and the next start appended a new member behind it. Ordinary gzip readers
+fail at that boundary with "invalid block type", so 67 of the first 70 days read as
+unreadable even though nearly every record was intact. Both recorders now go through
+`src/gzip_history.py`: records are buffered for about ten seconds and each batch is
+written as one complete gzip member in a single write. A kill loses at most that batch.
+A write torn by a power cut is repaired automatically the next time the recorder opens
+that day's file. `python tools/repair_history.py --apply` repairs the older files,
+moving each original to `_damaged/` rather than deleting it.
+
 Remove with `scripts\uninstall_recorders.ps1`, which stops and unregisters both tasks and
 **leaves the recorded data alone**. That data is the only copy that will ever exist.
 

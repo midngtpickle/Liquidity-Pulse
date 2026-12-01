@@ -312,8 +312,6 @@ def record_snapshot(directory: Path, symbol: str = "BTCUSDT") -> Optional[Dict[s
     them is to have been writing them down for a year. Run this on a schedule (every
     5 minutes is ample for a 15m signal) and the benchmark becomes possible later.
     """
-    import gzip
-
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     now = time.time()
@@ -342,8 +340,10 @@ def record_snapshot(directory: Path, symbol: str = "BTCUSDT") -> Optional[Dict[s
         logger.error(f"Positioning snapshot failed: {err}")
         return None
 
-    with gzip.open(path, "at", encoding="utf-8") as f:
-        f.write(json.dumps(record) + "\n")
+    # One complete gzip member in a single write, so a kill can never leave a torn
+    # member that hides the rest of the day from ordinary gzip readers.
+    from gzip_history import append_lines
+    append_lines(path, [json.dumps(record)])
     return record
 
 
@@ -449,6 +449,14 @@ if __name__ == "__main__":
                 logger.error(str(err))
                 raise SystemExit(1)
             logger.info(f"Recording positioning every {args.loop:.0f}s to {directory}.")
+            # A power cut mid-write can still tear the last member; repair today's file
+            # before appending behind it. The original is kept under _damaged/.
+            from gzip_history import repair_file
+            today = directory / f"positioning_{datetime.now(timezone.utc):%Y-%m-%d}.jsonl.gz"
+            if today.exists():
+                result = repair_file(today)
+                if result.get("status") != "clean":
+                    logger.warning(f"{today.name}: {result.get('status')}")
             consecutive_failures = 0
             while True:
                 rec = record_snapshot(directory, args.symbol)
