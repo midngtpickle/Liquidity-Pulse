@@ -70,6 +70,12 @@ python src/quant_engine.py
 #    dispatches Telegram/Discord only when their env vars are set; 15s hard deadline)
 python src/sentinel.py
 
+# 2b. Desktop app: one click, no console windows. Starts the server (and the live feed
+#     unless the Record Depth task already runs one) hidden, opens the dashboard in an
+#     Edge app window, and stops what it started when the window closes.
+powershell -ExecutionPolicy Bypass -File scripts\install_desktop_shortcut.ps1
+pythonw src/desktop_app.py
+
 # 3. Start Concurrent Dashboard Server & Webhook Listener (serves UI on :8080)
 python src/server.py --port 8080
 
@@ -147,6 +153,9 @@ python src/telegram_bot.py --dry-run
 | `src/depth_recorder.py` | Gzipped JSONL order book history, one file per UTC day | Invoked by `ws_feed.py --record` $\rightarrow$ Writes `workspace/depth_history/`, buffering ~10s and appending each batch as a complete gzip member |
 | `src/gzip_history.py` | Append-safe writer, salvage and repair for the history files | Every batch is one complete gzip member in one write, so an unclean stop cannot make a day unreadable; `repair_file` rewrites damaged days, moving originals to `_damaged/` |
 | `src/recorder_health.py` | Watchdog: silence alerts, resume notices, daily coverage | Reads both history dirs $\rightarrow$ Telegram (if configured), `workspace/recorder_health.json` |
+| `src/desktop_app.py` | Windowless launcher behind the desktop icon | Starts `server.py` (+ `ws_feed.py` if no recorder feed) with `CREATE_NO_WINDOW`, logs to `workspace/logs/app_*.log`, opens an Edge/Chrome `--app` window on a dedicated profile in `workspace/.app_profile/`, stops its children when that window closes |
+| `scripts/install_desktop_shortcut.ps1` | Desktop + Start menu shortcut for the desktop app | Shortcut to `venv\Scripts\pythonw.exe src\desktop_app.py` with `assets/liquidity_pulse.ico` |
+| `tools/make_icon.py` | Regenerates the app icon (stdlib only) | Writes `assets/liquidity_pulse.ico`, `web/favicon.png` |
 | `tools/repair_history.py` | Repairs history files written by the old depth writer | Dry run by default; `--apply` moves originals to `<dir>/_damaged/` |
 | `src/tape_profile.py` | Volume-at-price across each candle range; taker delta and CVD | Reads klines (needs Binance `taker_buy_base`) $\rightarrow$ Surfaces in telemetry as `tape_profile` / `order_flow` |
 | `src/positioning.py` | Open interest, funding, long/short ratios; 30-day history wall | Reads Binance `fapi`/`futures/data` $\rightarrow$ Surfaces in telemetry as `positioning`; `--record` writes `workspace/positioning_history/` |

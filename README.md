@@ -52,7 +52,8 @@ Liquidity-Pulse/
 ├── LICENSE                            # MIT License
 ├── requirements.txt                   # Python dependencies
 ├── README.md                          # This file
-├── start_all.bat                      # One-click Windows launcher
+├── start_all.bat                      # Windows launcher with console windows (the desktop app replaces it)
+├── assets/liquidity_pulse.ico         # App icon (tools/make_icon.py)
 ├── liquidity_pulse_sr.pine            # TradingView Pine Script v6 indicator
 ├── docs/
 │   ├── STRATEGY.md                    # Strategy spec, Pine/hub invariants, benchmark results
@@ -81,6 +82,7 @@ Liquidity-Pulse/
 │   ├── depth_recorder.py              # Gzipped JSONL order-book history, one file per UTC day
 │   ├── gzip_history.py                # Append-safe writer, salvage and repair for history files
 │   ├── recorder_health.py             # Watchdog: Telegram alerts and daily recorder coverage
+│   ├── desktop_app.py                 # Windowless launcher behind the desktop icon
 │   ├── runlock.py                     # Single-writer lock for the recorders
 │   ├── server.py                      # Dashboard, REST API & TradingView webhook
 │   ├── telegram_bot.py                # Telegram alert dispatcher
@@ -105,7 +107,9 @@ Liquidity-Pulse/
 ## 🚀 Quick Start & Usage
 
 ### Windows Users (One-Click Launch)
-Double-click **[`start_all.bat`](start_all.bat)** in File Explorer or run `.\start_all.bat` in PowerShell. It automatically creates a virtual environment, installs requirements, compiles telemetry, starts the WebSocket daemon and Web UI server, and opens **`http://localhost:8080`** in your browser.
+**Desktop app (recommended):** run `powershell -ExecutionPolicy Bypass -File scripts\install_desktop_shortcut.ps1` once, then click the **Liquidity Pulse** icon on the desktop or in the Start menu. The dashboard opens in its own app window with no console windows, and closing the window stops the server. Logs go to `workspace/logs/app_*.log`.
+
+**With consoles:** double-click **[`start_all.bat`](start_all.bat)** in File Explorer or run `.\start_all.bat` in PowerShell. It automatically creates a virtual environment, installs requirements, compiles telemetry, starts the WebSocket daemon and Web UI server, and opens **`http://localhost:8080`** in your browser.
 
 ---
 
